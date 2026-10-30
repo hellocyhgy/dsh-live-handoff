@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Handover Docs",
+    "description": "Creates handover docs automatically in a new workspace, announces it on the first reply, and keeps plans and goals written down."
+  }
+}

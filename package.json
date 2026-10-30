@@ -1,0 +1,41 @@
+{
+  "name": "dsh-handover",
+  "version": "0.1.0",
+  "description": "默认初始化交接文档：新工作区第一次开会话就自动建好交接-状态/计划/CHANGELOG/进度，并在首轮告知；计划与目标随聊落盘。",
+  "type": "module",
+  "main": "lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "lib/**/*.js",
+    "templates/*.md",
+    "locale/*.json",
+    "icon.svg",
+    "cordis.patch.yml",
+    "README.md",
+    "README.zh.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "dsh": ">=0.2.0-alpha.1 <0.2.1-0 || >=0.2.1-alpha.1 <0.3.0-0"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "keywords": [
+    "dsh-plugin",
+    "deepseek-harness",
+    "handover",
+    "handoff",
+    "handoff-docs",
+    "session",
+    "agent-context"
+  ],
+  "author": "hellocyhgy",
+  "license": "MIT"
+}
