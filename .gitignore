@@ -1,0 +1,8 @@
+node_modules/
+.probe/
+*.bak
+*.bak-*
+.DS_Store
+Thumbs.db
+npm-debug.log*
+*.tgz
