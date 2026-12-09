@@ -8,6 +8,7 @@
 - **换对话自动接上**：新对话打开时自动载入 `交接-状态.md` 的有界摘要（≤4 KB，截断会标注），直接按「下一步」接着做。
 - **按工作区启停**：`.handoff.json` 的 `enabled: false` 关掉本工作区（不建文件、不注提示词、不响应口令，已建文档不删）；每步重读，**当场生效**，不影响其它工作区。
 - **每步自愈**：交接文档被删后，下一步自动补回。
+- **修复写盘**：写交接文档时带上该会话的沙箱策略（`ctx.sandboxPolicy.resolve({ session })`）。此前不传策略，`dsh-fs-sandbox` 会用部署默认根目录做 contain 校验，连 agent 自己的工作区都判成 `file access denied under workspace-write mode`，导致空目录里文档没生成。
 - 标记文件升级到 schema v2（`enabled` / `words` / `files`），旧标记自动升级。
 - 测试：12 → **19 个用例全绿**。
 
