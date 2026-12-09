@@ -1,4 +1,4 @@
-# dsh-handover
+# dsh-live-handoff
 
 Handover documents that a workspace writes for its own next conversation.
 
@@ -15,7 +15,7 @@ DeepSeek Harness workspaces share one context per workspace, but the *conversati
 ## Install
 
 ```bash
-npm install -D dsh-handover
+npm install -D dsh-live-handoff
 ```
 
 or install the local path / tarball through the DSH plugin manager. The package ships a Cordis bundle patch (`cordis.patch.yml`), so installing it is enough — no configuration file needed.
@@ -28,7 +28,7 @@ Plugin config (optional, defaults shown):
 
 ```yaml
 id: handover
-name: '@deepseek-ai/dsh-handover'
+name: '@deepseek-ai/dsh-live-handoff'
 config:
   autoInit: true        # create missing docs in new workspaces
   announce: true        # announce on the first reply

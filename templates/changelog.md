@@ -4,4 +4,4 @@
 
 ## Unreleased
 
-- {date} — 交接文档由 dsh-handover 自动初始化。
+- {date} — 交接文档由 dsh-live-handoff 自动初始化。

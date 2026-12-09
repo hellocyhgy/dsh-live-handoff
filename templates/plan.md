@@ -26,7 +26,7 @@
 
 ## 关键决策记录
 
-- {date} — 计划文件由 dsh-handover 自动初始化。
+- {date} — 计划文件由 dsh-live-handoff 自动初始化。
 
 ## 待决问题
 

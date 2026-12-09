@@ -1,4 +1,4 @@
-# dsh-handover（交接文档）
+# dsh-live-handoff（交接文档）
 
 让工作区自己为下一个对话写下交接文档。
 
@@ -15,7 +15,7 @@ DeepSeek Harness 里一个工作区对应一份共享状态，但工作区里的
 ## 安装
 
 ```bash
-npm install -D dsh-handover
+npm install -D dsh-live-handoff
 ```
 
 或通过 DSH 插件管理器安装本地路径 / tarball。包内自带 Cordis bundle 补丁（`cordis.patch.yml`），装上即可生效，无需改配置文件。
@@ -28,7 +28,7 @@ npm install -D dsh-handover
 
 ```yaml
 id: handover
-name: '@deepseek-ai/dsh-handover'
+name: '@deepseek-ai/dsh-live-handoff'
 config:
   autoInit: true        # 新工作区自动建缺的文档
   announce: true        # 首轮告知

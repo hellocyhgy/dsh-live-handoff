@@ -46,7 +46,7 @@ test('模板渲染：四个模板都含关键小节且变量被替换', () => {
   assert.match(status, /交接状态/)
   assert.match(status, /最近完成/)
   assert.match(status, /2026-10-30/)
-  assert.match(status, /dsh-handover 0\.2\.0/)
+  assert.match(status, /dsh-live-handoff 0\.2\.0/)
   assert.match(renderTemplate('plan', vars), /路线图/)
   assert.match(renderTemplate('changelog', vars), /Changelog/)
   assert.match(renderTemplate('progress', vars), /进度/)
@@ -155,7 +155,7 @@ test('空目录：自动建 4 个文档 + v2 标记文件 + 首轮告知段', as
     for (const name of Object.values(FILES)) assert.ok(existsSync(join(dir, name)), name + ' 应该存在')
     assert.ok(existsSync(join(dir, '.handoff.json')))
     const marker = JSON.parse(await readDoc(dir, '.handoff.json'))
-    assert.equal(marker.plugin, 'dsh-handover')
+    assert.equal(marker.plugin, 'dsh-live-handoff')
     assert.equal(marker.schemaVersion, 2)
     assert.equal(marker.enabled, true)
     assert.equal(marker.files.length, 4)
@@ -163,7 +163,7 @@ test('空目录：自动建 4 个文档 + v2 标记文件 + 首轮告知段', as
     assert.ok(marker.words.resume.includes('2'))
 
     assert.equal(registered.length, 1)
-    assert.equal(registered[0].name, 'dsh-handover/fresh-init')
+    assert.equal(registered[0].name, 'dsh-live-handoff/fresh-init')
     assert.match(registered[0].text, /默认初始化/)
     assert.match(registered[0].text, /实时写/)
     assert.match(await readDoc(dir, '交接-状态.md'), /自动初始化/)
@@ -183,7 +183,7 @@ test('已有文档：不重写、不写标记，挂「自动接上」段', async
     assert.equal(await readDoc(dir, '交接-状态.md'), 'original')
     assert.equal(existsSync(join(dir, '.handoff.json')), false)
     assert.equal(registered.length, 1)
-    assert.equal(registered[0].name, 'dsh-handover/resume')
+    assert.equal(registered[0].name, 'dsh-live-handoff/resume')
     assert.doesNotMatch(registered[0].text, /默认初始化/)
     assert.match(registered[0].text, /新对话/)
     assert.match(registered[0].text, /original/)
@@ -225,7 +225,7 @@ test('首轮结束：fresh-init 被拆掉，换成常驻 protocol', async () => 
     await ctx.emit('session/event', { id: 'session-3' }, { type: 'turn/end' })
     assert.equal(fresh.disposed, true)
     assert.equal(registered.length, 2)
-    assert.equal(registered[1].name, 'dsh-handover/protocol')
+    assert.equal(registered[1].name, 'dsh-live-handoff/protocol')
     assert.doesNotMatch(registered[1].text, /默认初始化/)
 
     await ctx.emit('session/event', { id: 'session-3' }, { type: 'turn/end' })
@@ -272,7 +272,7 @@ test('子代理：文件照建，但不做首轮告知', async () => {
     await ctx.emit('agent/created', { agent, source: 'startup' })
     assert.ok(existsSync(join(dir, '交接-状态.md')))
     assert.equal(registered.length, 1)
-    assert.equal(registered[0].name, 'dsh-handover/protocol')
+    assert.equal(registered[0].name, 'dsh-live-handoff/protocol')
   } finally {
     await cleanup(dir)
   }
@@ -301,7 +301,7 @@ test('日期变量使用本地日期', () => {
 test('enabled: false：不建文件不挂段；中途打开当场生效；再关掉当场拆除', async () => {
   const dir = await tempDir()
   try {
-    await writeMarkerFile(dir, { schemaVersion: 2, plugin: 'dsh-handover', enabled: false })
+    await writeMarkerFile(dir, { schemaVersion: 2, plugin: 'dsh-live-handoff', enabled: false })
     const { ctx } = bootPlugin({ cwd: dir })
     const { agent, registered } = fakeAgent('session-7')
     await ctx.emit('agent/created', { agent, source: 'startup' })
@@ -309,14 +309,14 @@ test('enabled: false：不建文件不挂段；中途打开当场生效；再关
     assert.equal(registered.length, 0)
 
     // 中途打开：下一步就补建文档并挂协议
-    await writeMarkerFile(dir, { schemaVersion: 2, plugin: 'dsh-handover', enabled: true })
+    await writeMarkerFile(dir, { schemaVersion: 2, plugin: 'dsh-live-handoff', enabled: true })
     await ctx.emit('session/event', { id: 'session-7' }, { type: 'turn/start' })
     assert.ok(existsSync(join(dir, '计划.md')))
     assert.equal(registered.length, 1)
-    assert.equal(registered[0].name, 'dsh-handover/protocol')
+    assert.equal(registered[0].name, 'dsh-live-handoff/protocol')
 
     // 再关掉：段被拆掉，文件保留
-    await writeMarkerFile(dir, { schemaVersion: 2, plugin: 'dsh-handover', enabled: false })
+    await writeMarkerFile(dir, { schemaVersion: 2, plugin: 'dsh-live-handoff', enabled: false })
     await ctx.emit('session/event', { id: 'session-7' }, { type: 'turn/end' })
     await ctx.emit('session/event', { id: 'session-7' }, { type: 'turn/start' })
     assert.equal(registered[0].disposed, true)
@@ -334,10 +334,10 @@ test('自定义口令：首轮告知与后续协议都跟着 words 走', async (
     await ctx.emit('agent/created', { agent, source: 'startup' })
     assert.match(registered[0].text, /`1`/)
 
-    await writeMarkerFile(dir, { schemaVersion: 2, plugin: 'dsh-handover', enabled: true, words: { wrapUp: ['存档'] } })
+    await writeMarkerFile(dir, { schemaVersion: 2, plugin: 'dsh-live-handoff', enabled: true, words: { wrapUp: ['存档'] } })
     await ctx.emit('session/event', { id: 'session-8' }, { type: 'turn/start' })
     const latest = registered.at(-1)
-    assert.equal(latest.name, 'dsh-handover/protocol')
+    assert.equal(latest.name, 'dsh-live-handoff/protocol')
     assert.match(latest.text, /存档/)
   } finally {
     await cleanup(dir)

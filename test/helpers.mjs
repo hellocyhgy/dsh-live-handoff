@@ -28,7 +28,7 @@ export function nodeFs() {
 }
 
 export async function tempDir() {
-  return mkdtemp(join(tmpdir(), 'dsh-handover-'))
+  return mkdtemp(join(tmpdir(), 'dsh-live-handoff-'))
 }
 
 export function fakeAgent(id) {

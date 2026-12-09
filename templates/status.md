@@ -2,7 +2,7 @@
 
 > 最后更新：{date}
 > 项目：{cwdName}
-> 初始化：dsh-handover {version}（默认初始化）
+> 初始化：dsh-live-handoff {version}（默认初始化）
 
 ## 项目定义
 
@@ -19,7 +19,7 @@
 
 ## 最近完成（3 条）
 
-1. {date} — 交接文档由 dsh-handover 自动初始化。
+1. {date} — 交接文档由 dsh-live-handoff 自动初始化。
 2. （待填）
 3. （待填）
 

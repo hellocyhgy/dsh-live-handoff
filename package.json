@@ -1,5 +1,5 @@
 {
-  "name": "dsh-handover",
+  "name": "dsh-live-handoff",
   "version": "0.2.0",
   "description": "默认初始化交接文档：新工作区第一次开会话就自动建好交接-状态/计划/CHANGELOG/进度，并在首轮告知；计划与目标随聊落盘。",
   "type": "module",
@@ -40,10 +40,10 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+ssh://git@github.com/hellocyhgy/dsh-handover.git"
+    "url": "git+ssh://git@github.com/hellocyhgy/dsh-live-handoff.git"
   },
-  "homepage": "https://github.com/hellocyhgy/dsh-handover#readme",
+  "homepage": "https://github.com/hellocyhgy/dsh-live-handoff#readme",
   "bugs": {
-    "url": "https://github.com/hellocyhgy/dsh-handover/issues"
+    "url": "https://github.com/hellocyhgy/dsh-live-handoff/issues"
   }
 }
