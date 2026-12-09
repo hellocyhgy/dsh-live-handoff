@@ -1,19 +1,21 @@
 import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
-import { readFile, rm, writeFile } from 'node:fs/promises'
+import { readFile, rm, unlink, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 
-import { managedFiles, resolveConfig } from '../lib/config.js'
+import { DEFAULT_WORDS, managedFiles, resolveConfig } from '../lib/config.js'
 import { apply } from '../lib/index.js'
 import { dangerousDirectory, ensureDocs, today } from '../lib/init.js'
-import { freshInitText, protocolText } from '../lib/prompt.js'
+import { freshInitText, isCommandWord, protocolText, resumeText } from '../lib/prompt.js'
+import { loadSettings, needsMarkerWrite } from '../lib/settings.js'
+import { statusSummary } from '../lib/summary.js'
 import { renderTemplate } from '../lib/template.js'
 import { fakeAgent, fakeCtx, nodeFs, tempDir } from './helpers.mjs'
 
 const FILES = managedFiles(resolveConfig({}))
-const VERSION = '0.1.0'
+const VERSION = '0.2.0'
 
 async function cleanup(dir) {
   await rm(dir, { recursive: true, force: true })
@@ -21,6 +23,10 @@ async function cleanup(dir) {
 
 async function readDoc(dir, name) {
   return readFile(join(dir, name), 'utf8')
+}
+
+async function writeMarkerFile(dir, payload) {
+  await writeFile(join(dir, '.handoff.json'), JSON.stringify(payload, null, 2), 'utf8')
 }
 
 /** 启动一个最小插件实例：返回 ctx 与触发事件的助手。 */
@@ -40,7 +46,7 @@ test('模板渲染：四个模板都含关键小节且变量被替换', () => {
   assert.match(status, /交接状态/)
   assert.match(status, /最近完成/)
   assert.match(status, /2026-10-30/)
-  assert.match(status, /dsh-handover 0\.1\.0/)
+  assert.match(status, /dsh-handover 0\.2\.0/)
   assert.match(renderTemplate('plan', vars), /路线图/)
   assert.match(renderTemplate('changelog', vars), /Changelog/)
   assert.match(renderTemplate('progress', vars), /进度/)
@@ -58,15 +64,68 @@ test('dangerousDirectory：盘根与 home 被拦，普通目录放行', async ()
   }
 })
 
-test('prompt：协议含收工纪律，首轮告知含新建清单', () => {
-  const protocol = protocolText({ cwd: 'D:\\demo', files: FILES })
-  assert.match(protocol, /收工/)
-  assert.match(protocol, /计划\.md/)
+test('口令判定：整条匹配、容忍空白与首尾标点、不误伤长句', () => {
+  assert.equal(isCommandWord('1', DEFAULT_WORDS.wrapUp), true)
+  assert.equal(isCommandWord(' 1。', DEFAULT_WORDS.wrapUp), true)
+  assert.equal(isCommandWord('收工', DEFAULT_WORDS.wrapUp), true)
+  assert.equal(isCommandWord('11', DEFAULT_WORDS.wrapUp), false)
+  assert.equal(isCommandWord('1 小时后再说', DEFAULT_WORDS.wrapUp), false)
+  assert.equal(isCommandWord('继续', DEFAULT_WORDS.resume), true)
+  assert.equal(isCommandWord('存档', ['存档']), true)
+  assert.equal(isCommandWord('', DEFAULT_WORDS.wrapUp), false)
+})
+
+test('statusSummary：只留关键小节，超长截断', () => {
+  const text = [
+    '# 交接状态',
+    '',
+    '## 项目定义',
+    '',
+    '- 是什么：演示项目',
+    '',
+    '## 最近完成（3 条）',
+    '',
+    '1. 做完了 A',
+    '',
+    '## 下一步（按序）',
+    '',
+    '1. 接着做 B',
+    '',
+    '## 无关小节',
+    '',
+    '这段不该出现',
+  ].join('\n')
+  const summary = statusSummary(text)
+  assert.match(summary, /演示项目/)
+  assert.match(summary, /做完了 A/)
+  assert.match(summary, /接着做 B/)
+  assert.doesNotMatch(summary, /无关小节/)
+
+  const huge = 'x'.repeat(5000)
+  const bounded = statusSummary(huge, 100)
+  assert.ok(bounded.length <= 200, `length=${bounded.length}`)
+  assert.match(bounded, /截断/)
+})
+
+test('prompt：协议含实时写与口令，首轮告知含新建清单，接上段含摘要', () => {
+  const protocol = protocolText({ cwd: 'D:\\demo', files: FILES, words: DEFAULT_WORDS })
+  assert.match(protocol, /实时写/)
+  assert.match(protocol, /收敛整理/)
+  assert.match(protocol, /`1`/)
+  assert.match(protocol, /`2`/)
   assert.match(protocol, /只留在对话里的规划等于没发生/)
-  const fresh = freshInitText({ cwd: 'D:\\demo', created: ['\u4ea4\u63a5-\u72b6\u6001.md', '\u8ba1\u5212.md'], files: FILES })
+  assert.match(protocol, /enabled/)
+
+  const fresh = freshInitText({ cwd: 'D:\\demo', created: ['交接-状态.md', '计划.md'], files: FILES })
   assert.match(fresh, /默认初始化/)
   assert.match(fresh, /交接-状态\.md/)
   assert.match(fresh, /只在本轮提一次/)
+  assert.match(fresh, /口令/)
+
+  const resume = resumeText({ cwd: 'D:\\demo', files: FILES, summary: '## 下一步\n1. 做 C' })
+  assert.match(resume, /新对话/)
+  assert.match(resume, /做 C/)
+  assert.match(resume, /不要重新问项目背景/)
 })
 
 test('ensureDocs：第一次全建、第二次全跳过', async () => {
@@ -86,31 +145,34 @@ test('ensureDocs：第一次全建、第二次全跳过', async () => {
 
 // ---------------------------------------------------------------- 插件行为
 
-test('空目录：自动建 4 个文档 + 标记文件 + 首轮告知段', async () => {
+test('空目录：自动建 4 个文档 + v2 标记文件 + 首轮告知段', async () => {
   const dir = await tempDir()
   try {
     const { ctx } = bootPlugin({ cwd: dir })
     const { agent, registered } = fakeAgent('session-1')
     await ctx.emit('agent/created', { agent, source: 'startup' })
 
-    for (const name of Object.values(FILES)) assert.ok(existsSync(join(dir, name)), name +
-      ' \u5e94\u8be5\u5b58\u5728')
+    for (const name of Object.values(FILES)) assert.ok(existsSync(join(dir, name)), name + ' 应该存在')
     assert.ok(existsSync(join(dir, '.handoff.json')))
     const marker = JSON.parse(await readDoc(dir, '.handoff.json'))
     assert.equal(marker.plugin, 'dsh-handover')
+    assert.equal(marker.schemaVersion, 2)
+    assert.equal(marker.enabled, true)
     assert.equal(marker.files.length, 4)
+    assert.ok(marker.words.wrapUp.includes('1'))
+    assert.ok(marker.words.resume.includes('2'))
 
     assert.equal(registered.length, 1)
     assert.equal(registered[0].name, 'dsh-handover/fresh-init')
     assert.match(registered[0].text, /默认初始化/)
-    assert.match(registered[0].text, /收工/)
+    assert.match(registered[0].text, /实时写/)
     assert.match(await readDoc(dir, '交接-状态.md'), /自动初始化/)
   } finally {
     await cleanup(dir)
   }
 })
 
-test('已有文档：不重写、不告知，只挂常驻协议段', async () => {
+test('已有文档：不重写、不写标记，挂「自动接上」段', async () => {
   const dir = await tempDir()
   try {
     for (const name of Object.values(FILES)) await writeFile(join(dir, name), 'original', 'utf8')
@@ -121,8 +183,32 @@ test('已有文档：不重写、不告知，只挂常驻协议段', async () =>
     assert.equal(await readDoc(dir, '交接-状态.md'), 'original')
     assert.equal(existsSync(join(dir, '.handoff.json')), false)
     assert.equal(registered.length, 1)
-    assert.equal(registered[0].name, 'dsh-handover/protocol')
+    assert.equal(registered[0].name, 'dsh-handover/resume')
     assert.doesNotMatch(registered[0].text, /默认初始化/)
+    assert.match(registered[0].text, /新对话/)
+    assert.match(registered[0].text, /original/)
+    assert.match(registered[0].text, /实时写/)
+  } finally {
+    await cleanup(dir)
+  }
+})
+
+test('已有文档带「下一步」：自动接上的摘要包含下一步内容', async () => {
+  const dir = await tempDir()
+  try {
+    await writeFile(
+      join(dir, '交接-状态.md'),
+      '## 项目定义\n\n- 是什么：演示\n\n## 下一步（按序）\n\n1. 接着做 D\n',
+      'utf8',
+    )
+    // 其余文档都存在，避免触发“新建文件”的首轮告知
+    for (const name of ['计划.md', 'CHANGELOG.md', '进度.md']) await writeFile(join(dir, name), 'original', 'utf8')
+    const { ctx } = bootPlugin({ cwd: dir })
+    const { agent, registered } = fakeAgent('session-2b')
+    await ctx.emit('agent/created', { agent, source: 'startup' })
+    const text = registered[0].text
+    assert.match(text, /接着做 D/)
+    assert.doesNotMatch(text, /默认初始化/)
   } finally {
     await cleanup(dir)
   }
@@ -142,7 +228,6 @@ test('首轮结束：fresh-init 被拆掉，换成常驻 protocol', async () => 
     assert.equal(registered[1].name, 'dsh-handover/protocol')
     assert.doesNotMatch(registered[1].text, /默认初始化/)
 
-    // 第二个 turn/end 不应再重复注册
     await ctx.emit('session/event', { id: 'session-3' }, { type: 'turn/end' })
     assert.equal(registered.length, 2)
   } finally {
@@ -163,7 +248,7 @@ test('autoInit: false：完全不碰用户目录', async () => {
   }
 })
 
-test('createProgress: false：只建三个文档', async () => {
+test('createProgress: false：只建三个文档，标记里没有进度', async () => {
   const dir = await tempDir()
   try {
     const { ctx } = bootPlugin({ cwd: dir, config: { createProgress: false } })
@@ -171,6 +256,8 @@ test('createProgress: false：只建三个文档', async () => {
     await ctx.emit('agent/created', { agent, source: 'startup' })
     assert.ok(existsSync(join(dir, '计划.md')))
     assert.equal(existsSync(join(dir, '进度.md')), false)
+    const marker = JSON.parse(await readDoc(dir, '.handoff.json'))
+    assert.equal(marker.files.includes('进度.md'), false)
   } finally {
     await cleanup(dir)
   }
@@ -207,4 +294,82 @@ test('初始化抛错不外泄：fs 不可用时 create 照常完成', async () 
 
 test('日期变量使用本地日期', () => {
   assert.equal(today(new Date(2026, 9, 30)), '2026-10-30')
+})
+
+// ---------------------------------------------------------------- 开关 / 口令 / 自动补
+
+test('enabled: false：不建文件不挂段；中途打开当场生效；再关掉当场拆除', async () => {
+  const dir = await tempDir()
+  try {
+    await writeMarkerFile(dir, { schemaVersion: 2, plugin: 'dsh-handover', enabled: false })
+    const { ctx } = bootPlugin({ cwd: dir })
+    const { agent, registered } = fakeAgent('session-7')
+    await ctx.emit('agent/created', { agent, source: 'startup' })
+    assert.equal(existsSync(join(dir, '计划.md')), false)
+    assert.equal(registered.length, 0)
+
+    // 中途打开：下一步就补建文档并挂协议
+    await writeMarkerFile(dir, { schemaVersion: 2, plugin: 'dsh-handover', enabled: true })
+    await ctx.emit('session/event', { id: 'session-7' }, { type: 'turn/start' })
+    assert.ok(existsSync(join(dir, '计划.md')))
+    assert.equal(registered.length, 1)
+    assert.equal(registered[0].name, 'dsh-handover/protocol')
+
+    // 再关掉：段被拆掉，文件保留
+    await writeMarkerFile(dir, { schemaVersion: 2, plugin: 'dsh-handover', enabled: false })
+    await ctx.emit('session/event', { id: 'session-7' }, { type: 'turn/end' })
+    await ctx.emit('session/event', { id: 'session-7' }, { type: 'turn/start' })
+    assert.equal(registered[0].disposed, true)
+    assert.ok(existsSync(join(dir, '计划.md')))
+  } finally {
+    await cleanup(dir)
+  }
+})
+
+test('自定义口令：首轮告知与后续协议都跟着 words 走', async () => {
+  const dir = await tempDir()
+  try {
+    const { ctx } = bootPlugin({ cwd: dir })
+    const { agent, registered } = fakeAgent('session-8')
+    await ctx.emit('agent/created', { agent, source: 'startup' })
+    assert.match(registered[0].text, /`1`/)
+
+    await writeMarkerFile(dir, { schemaVersion: 2, plugin: 'dsh-handover', enabled: true, words: { wrapUp: ['存档'] } })
+    await ctx.emit('session/event', { id: 'session-8' }, { type: 'turn/start' })
+    const latest = registered.at(-1)
+    assert.equal(latest.name, 'dsh-handover/protocol')
+    assert.match(latest.text, /存档/)
+  } finally {
+    await cleanup(dir)
+  }
+})
+
+test('文档被删：下一次 turn/start 自动补回来', async () => {
+  const dir = await tempDir()
+  try {
+    const { ctx } = bootPlugin({ cwd: dir })
+    const { agent } = fakeAgent('session-9')
+    await ctx.emit('agent/created', { agent, source: 'startup' })
+    await unlink(join(dir, '计划.md'))
+    await ctx.emit('session/event', { id: 'session-9' }, { type: 'turn/start' })
+    assert.ok(existsSync(join(dir, '计划.md')))
+  } finally {
+    await cleanup(dir)
+  }
+})
+
+test('设置读取：标记文件优先于插件配置', async () => {
+  const dir = await tempDir()
+  try {
+    await writeMarkerFile(dir, { schemaVersion: 2, enabled: false, words: { resume: ['来吧'] } })
+    const fs = nodeFs()
+    const config = resolveConfig({ words: { wrapUp: ['结束吧'] } })
+    const settings = await loadSettings({ cwd: dir, fs, marker: '.handoff.json', config })
+    assert.equal(settings.enabled, false)
+    assert.deepEqual(settings.words.wrapUp, ['结束吧'])
+    assert.deepEqual(settings.words.resume, ['来吧'])
+    assert.equal(needsMarkerWrite({ stored: settings.stored, created: [] }), false)
+  } finally {
+    await cleanup(dir)
+  }
 })
