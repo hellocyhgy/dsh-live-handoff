@@ -37,5 +37,13 @@
     "agent-context"
   ],
   "author": "hellocyhgy",
-  "license": "MIT"
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+ssh://git@github.com/hellocyhgy/dsh-handover.git"
+  },
+  "homepage": "https://github.com/hellocyhgy/dsh-handover#readme",
+  "bugs": {
+    "url": "https://github.com/hellocyhgy/dsh-handover/issues"
+  }
 }

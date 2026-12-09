@@ -1,0 +1,86 @@
+# dsh-handover
+
+Handover documents that a workspace writes for its own next conversation.
+
+DeepSeek Harness workspaces share one context per workspace, but the *conversations* inside a workspace come and go. This plugin makes the workspace state durable: it creates a small handover set on the first session in a new workspace and keeps it current as work happens, so a later conversation can pick up without re-reading a chat log.
+
+- **Auto-create** — the first session in a workspace gets `交接-状态.md` (status), `计划.md` (plan), `CHANGELOG.md`, and `进度.md` (progress log). Only missing files are created; existing content is never overwritten.
+- **Announce once** — the first reply says the handover docs were created and what the two commands do.
+- **Live writing** — the agent is told to write milestones and decisions down as they happen, not to save them up for the end.
+- **Resume** — a new conversation in the same workspace automatically receives a bounded summary of the status doc (≤4 KB, marker when truncated) and continues from "Next steps".
+- **Two commands** — send `1` to wrap up (compress progress into "Recent 3 + Next steps") or `2` to resume. Aliases like `收工` / `继续` work too, and both can be renamed in `.handoff.json`.
+- **Per-workspace switch** — set `"enabled": false` in `.handoff.json` to make the plugin silent in one workspace without touching any other; it takes effect on the next turn, no restart needed.
+- **Silent by design** — file errors never break session creation; subagents get the files but not the announcement.
+
+## Install
+
+```bash
+npm install -D dsh-handover
+```
+
+or install the local path / tarball through the DSH plugin manager. The package ships a Cordis bundle patch (`cordis.patch.yml`), so installing it is enough — no configuration file needed.
+
+Requires a DSH release matching `engines.dsh` in `package.json`.
+
+## Configuration
+
+Plugin config (optional, defaults shown):
+
+```yaml
+id: handover
+name: '@deepseek-ai/dsh-handover'
+config:
+  autoInit: true        # create missing docs in new workspaces
+  announce: true        # announce on the first reply
+  createProgress: true  # also create 进度.md
+  force: false          # initialize even in home/drive root
+  files:
+    status: 交接-状态.md
+    plan: 计划.md
+    changelog: CHANGELOG.md
+    progress: 进度.md
+```
+
+Workspace settings live in `.handoff.json` at the workspace root (created automatically; later edits win over plugin config):
+
+```json
+{
+  "enabled": true,
+  "words": {
+    "wrapUp": ["1", "收工", "今天就到这"],
+    "resume": ["2", "继续", "接着做"]
+  }
+}
+```
+
+## How it behaves
+
+| Situation | What happens |
+| --- | --- |
+| New workspace, first session | Files that don't exist yet are created; first reply announces it. |
+| Existing docs | Nothing is overwritten or announced again; a bounded summary is injected instead. |
+| `1` / `收工` | Status doc's "Recent 3 + Next steps" is refreshed; replies "已保存". |
+| `2` / `继续` | Status summary is re-read and work continues from "Next steps". |
+| `enabled: false` | No files, no prompt section, no commands in this workspace only. |
+| File deleted mid-session | Re-created on the next turn. |
+| Subagent | Files are created; no first-reply announcement. |
+
+## Files
+
+| File | Purpose |
+| --- | --- |
+| `交接-状态.md` | Current version, recent 3, next steps, decisions, environment |
+| `计划.md` | Long-term goals, roadmap, open decisions |
+| `CHANGELOG.md` | User-visible changes |
+| `进度.md` | One line per milestone |
+
+## Development
+
+```bash
+node --test test/*.test.mjs   # 19 tests
+node scripts/check-handoff.mjs
+```
+
+## License
+
+MIT

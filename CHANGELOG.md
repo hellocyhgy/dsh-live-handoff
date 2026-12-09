@@ -10,6 +10,7 @@
 - **每步自愈**：交接文档被删后，下一步自动补回。
 - **修复写盘**：写交接文档时带上该会话的沙箱策略（`ctx.sandboxPolicy.resolve({ session })`）。此前不传策略，`dsh-fs-sandbox` 会用部署默认根目录做 contain 校验，连 agent 自己的工作区都判成 `file access denied under workspace-write mode`，导致空目录里文档没生成。
 - 标记文件升级到 schema v2（`enabled` / `words` / `files`），旧标记自动升级。
+- **上架物料**：`README.md`（英文）、`README.zh.md`、`LICENSE`（MIT）；`package.json` 补 `repository` / `homepage` / `bugs`。`npm pack` 共 19 个文件。
 - 测试：12 → **19 个用例全绿**。
 
 ## 0.1.0 — 2026-10-30
