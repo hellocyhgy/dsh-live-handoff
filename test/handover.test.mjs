@@ -308,6 +308,34 @@ test('子代理：文件照建，但不做首轮告知', async () => {
   }
 })
 
+test('子代理（DSH 0.3.x 深度）：按 delegationDepth / subagentDepth 识别，不做首轮告知', async () => {
+  const dir = await tempDir()
+  try {
+    const { ctx } = bootPlugin({ cwd: dir })
+    const child = fakeAgent('child-030', { session: { header: { delegationDepth: 1 } } })
+    await ctx.emit('agent/created', { agent: child.agent, source: 'startup' })
+    assert.equal(child.registered.length, 1)
+    assert.equal(child.registered[0].name, 'dsh-live-handoff/protocol')
+
+    const child2 = fakeAgent('child-030b', { options: { subagentDepth: 2 } })
+    await ctx.emit('agent/created', { agent: child2.agent, source: 'clear' })
+    assert.equal(child2.registered.length, 1)
+    assert.equal(child2.registered[0].name, 'dsh-live-handoff/protocol')
+  } finally {
+    await cleanup(dir)
+  }
+  const rootDir = await tempDir()
+  try {
+    const { ctx } = bootPlugin({ cwd: rootDir })
+    const root = fakeAgent('root-030', { session: { header: { delegationDepth: 0 } }, options: { subagentDepth: 0 } })
+    await ctx.emit('agent/created', { agent: root.agent, source: 'startup' })
+    assert.equal(root.registered.length, 1)
+    assert.equal(root.registered[0].name, 'dsh-live-handoff/fresh-init')
+  } finally {
+    await cleanup(rootDir)
+  }
+})
+
 test('初始化抛错不外泄：fs 不可用时 create 照常完成', async () => {
   const dir = await tempDir()
   try {

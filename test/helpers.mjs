@@ -31,7 +31,7 @@ export async function tempDir() {
   return mkdtemp(join(tmpdir(), 'dsh-live-handoff-'))
 }
 
-export function fakeAgent(id) {
+export function fakeAgent(id, overrides = {}) {
   const registered = []
   const ctx = {
     effect(fn) {
@@ -46,7 +46,7 @@ export function fakeAgent(id) {
       },
     },
   }
-  return { agent: { id, ctx }, registered }
+  return { agent: { id, ctx, ...overrides }, registered }
 }
 
 export function fakeCtx({ fs, cwd, agents, tools }) {
