@@ -10,7 +10,7 @@ DeepSeek Harness workspaces share one context per workspace, but the *conversati
 - **Announce once** — the first reply says the handover docs were created and what the two commands do.
 - **Live writing** — the agent is told to write milestones and decisions down as they happen, not to save them up for the end.
 - **Resume** — a new conversation in the same workspace automatically receives a bounded summary of the status doc (≤4 KB, marker when truncated) and continues from "Next steps".
-- **Two commands** — say `收工` (also 收工吧 / 先这样 / 下班了) to wrap up (compress progress into "Recent 3 + Next steps", then commit and push if the workspace is a git repo) or `继续` (also 接着做) to resume. Words and numeric aliases can be changed in `.handoff.json`.
+- **Two commands** — say `收工` (also 收工吧 / 先这样 / 下班了) to wrap up (compress progress into "Recent 3 + Next steps", then commit and push if the workspace is a git repo) or `继续` (also 接着做) to resume. Words and their aliases can be changed in `.handoff.json`.
 - **Per-workspace switch** — set `"enabled": false` in `.handoff.json` to make the plugin silent in one workspace without touching any other; it takes effect on the next turn, no restart needed.
 - **Silent by design** — file errors never break session creation; subagents get the files but not the announcement.
 
