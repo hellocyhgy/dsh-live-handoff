@@ -8,7 +8,7 @@ DeepSeek Harness workspaces share one context per workspace, but the *conversati
 - **Announce once** — the first reply says the handover docs were created and what the two commands do.
 - **Live writing** — the agent is told to write milestones and decisions down as they happen, not to save them up for the end.
 - **Resume** — a new conversation in the same workspace automatically receives a bounded summary of the status doc (≤4 KB, marker when truncated) and continues from "Next steps".
-- **Two commands** — send `1` to wrap up (compress progress into "Recent 3 + Next steps") or `2` to resume. Aliases like `收工` / `继续` work too, and both can be renamed in `.handoff.json`.
+- **Two commands** — say `收工` (also 收工吧 / 先这样 / 下班了) to wrap up (compress progress into "Recent 3 + Next steps", then commit and push if the workspace is a git repo) or `继续` (also 接着做) to resume. Words and numeric aliases can be changed in `.handoff.json`.
 - **Per-workspace switch** — set `"enabled": false` in `.handoff.json` to make the plugin silent in one workspace without touching any other; it takes effect on the next turn, no restart needed.
 - **Silent by design** — file errors never break session creation; subagents get the files but not the announcement.
 
@@ -46,9 +46,10 @@ Workspace settings live in `.handoff.json` at the workspace root (created automa
 ```json
 {
   "enabled": true,
+  "createProgress": false,
   "words": {
-    "wrapUp": ["1", "收工", "今天就到这"],
-    "resume": ["2", "继续", "接着做"]
+    "wrapUp": ["收工", "收工吧", "先这样", "下班了"],
+    "resume": ["继续", "继续吧", "接着做"]
   }
 }
 ```
@@ -59,9 +60,9 @@ Workspace settings live in `.handoff.json` at the workspace root (created automa
 | --- | --- |
 | New workspace, first session | Files that don't exist yet are created; first reply announces it. |
 | Existing docs | Nothing is overwritten or announced again; a bounded summary is injected instead. |
-| `1` / `收工` | Status doc's "Recent 3 + Next steps" is refreshed; replies "已保存". |
-| `2` / `继续` | Status summary is re-read and work continues from "Next steps". |
-| `enabled: false` | No files, no prompt section, no commands in this workspace only. |
+| `收工` / `收工吧` / `先这样` / `下班了` | Status doc's "Recent 3 + Next steps" is refreshed, the change is committed (and pushed) when in a git repo; replies "已保存". |
+| `继续` / `继续吧` / `接着做` | Status summary is re-read and work continues from "Next steps". |
+| `enabled: false` / `createProgress: false` | No files, no prompt section, no commands in this workspace only; the latter also skips `进度.md`. |
 | File deleted mid-session | Re-created on the next turn. |
 | Subagent | Files are created; no first-reply announcement. |
 

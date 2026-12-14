@@ -15,7 +15,7 @@ import { renderTemplate } from '../lib/template.js'
 import { fakeAgent, fakeCtx, nodeFs, tempDir } from './helpers.mjs'
 
 const FILES = managedFiles(resolveConfig({}))
-const VERSION = '0.2.0'
+const VERSION = '0.3.0'
 
 async function cleanup(dir) {
   await rm(dir, { recursive: true, force: true })
@@ -46,7 +46,7 @@ test('模板渲染：四个模板都含关键小节且变量被替换', () => {
   assert.match(status, /交接状态/)
   assert.match(status, /最近完成/)
   assert.match(status, /2026-10-30/)
-  assert.match(status, /dsh-live-handoff 0\.2\.0/)
+  assert.match(status, /dsh-live-handoff 0\.3\.0/)
   assert.match(renderTemplate('plan', vars), /路线图/)
   assert.match(renderTemplate('changelog', vars), /Changelog/)
   assert.match(renderTemplate('progress', vars), /进度/)
@@ -64,13 +64,16 @@ test('dangerousDirectory：盘根与 home 被拦，普通目录放行', async ()
   }
 })
 
-test('口令判定：整条匹配、容忍空白与首尾标点、不误伤长句', () => {
-  assert.equal(isCommandWord('1', DEFAULT_WORDS.wrapUp), true)
-  assert.equal(isCommandWord(' 1。', DEFAULT_WORDS.wrapUp), true)
+test('口令判定：整条匹配、容忍空白与首尾标点、忽略结尾语气词、不误伤长句', () => {
   assert.equal(isCommandWord('收工', DEFAULT_WORDS.wrapUp), true)
-  assert.equal(isCommandWord('11', DEFAULT_WORDS.wrapUp), false)
+  assert.equal(isCommandWord(' 收工。', DEFAULT_WORDS.wrapUp), true)
+  assert.equal(isCommandWord('收工吧', DEFAULT_WORDS.wrapUp), true)
+  assert.equal(isCommandWord('下班了', DEFAULT_WORDS.wrapUp), true)
+  assert.equal(isCommandWord('收工收工', DEFAULT_WORDS.wrapUp), false)
   assert.equal(isCommandWord('1 小时后再说', DEFAULT_WORDS.wrapUp), false)
+  assert.equal(isCommandWord('2', DEFAULT_WORDS.resume), false)
   assert.equal(isCommandWord('继续', DEFAULT_WORDS.resume), true)
+  assert.equal(isCommandWord('继续吧', DEFAULT_WORDS.resume), true)
   assert.equal(isCommandWord('存档', ['存档']), true)
   assert.equal(isCommandWord('', DEFAULT_WORDS.wrapUp), false)
 })
@@ -107,12 +110,23 @@ test('statusSummary：只留关键小节，超长截断', () => {
   assert.match(bounded, /截断/)
 })
 
+test('statusSummary：前面小节再长也不截掉「下一步」', () => {
+  const big = 'x'.repeat(6000)
+  const text = `# 交接状态\n\n## 项目定义\n\n${big}\n\n## 下一步（按序）\n\n1. 接着做 E\n2. 再做 F\n`
+  const summary = statusSummary(text, 2000)
+  assert.match(summary, /接着做 E/)
+  assert.match(summary, /再做 F/)
+  assert.ok(summary.length <= 2100, `length=${summary.length}`)
+})
+
 test('prompt：协议含实时写与口令，首轮告知含新建清单，接上段含摘要', () => {
   const protocol = protocolText({ cwd: 'D:\\demo', files: FILES, words: DEFAULT_WORDS })
   assert.match(protocol, /实时写/)
   assert.match(protocol, /收敛整理/)
-  assert.match(protocol, /`1`/)
-  assert.match(protocol, /`2`/)
+  assert.match(protocol, /收工/)
+  assert.match(protocol, /继续/)
+  assert.match(protocol, /提交/)
+  assert.match(protocol, /结尾的「吧 \/ 了 \/ 呀」/)
   assert.match(protocol, /只留在对话里的规划等于没发生/)
   assert.match(protocol, /enabled/)
 
@@ -159,8 +173,9 @@ test('空目录：自动建 4 个文档 + v2 标记文件 + 首轮告知段', as
     assert.equal(marker.schemaVersion, 2)
     assert.equal(marker.enabled, true)
     assert.equal(marker.files.length, 4)
-    assert.ok(marker.words.wrapUp.includes('1'))
-    assert.ok(marker.words.resume.includes('2'))
+    assert.ok(marker.words.wrapUp.includes('收工'))
+    assert.ok(marker.words.resume.includes('继续'))
+    assert.equal(marker.words.wrapUp.includes('1'), false)
 
     assert.equal(registered.length, 1)
     assert.equal(registered[0].name, 'dsh-live-handoff/fresh-init')
@@ -263,6 +278,21 @@ test('createProgress: false：只建三个文档，标记里没有进度', async
   }
 })
 
+test('标记文件 createProgress: false：工作区级关掉进度文档，协议也不再提它', async () => {
+  const dir = await tempDir()
+  try {
+    await writeMarkerFile(dir, { schemaVersion: 2, plugin: 'dsh-live-handoff', enabled: true, createProgress: false })
+    const { ctx } = bootPlugin({ cwd: dir })
+    const { agent, registered } = fakeAgent('session-5b')
+    await ctx.emit('agent/created', { agent, source: 'startup' })
+    assert.ok(existsSync(join(dir, '交接-状态.md')))
+    assert.equal(existsSync(join(dir, '进度.md')), false)
+    assert.doesNotMatch(registered[0].text, /进度\.md/)
+  } finally {
+    await cleanup(dir)
+  }
+})
+
 test('子代理：文件照建，但不做首轮告知', async () => {
   const dir = await tempDir()
   try {
@@ -332,7 +362,7 @@ test('自定义口令：首轮告知与后续协议都跟着 words 走', async (
     const { ctx } = bootPlugin({ cwd: dir })
     const { agent, registered } = fakeAgent('session-8')
     await ctx.emit('agent/created', { agent, source: 'startup' })
-    assert.match(registered[0].text, /`1`/)
+    assert.match(registered[0].text, /收工/)
 
     await writeMarkerFile(dir, { schemaVersion: 2, plugin: 'dsh-live-handoff', enabled: true, words: { wrapUp: ['存档'] } })
     await ctx.emit('session/event', { id: 'session-8' }, { type: 'turn/start' })
