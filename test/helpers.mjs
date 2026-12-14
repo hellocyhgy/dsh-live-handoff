@@ -49,7 +49,7 @@ export function fakeAgent(id) {
   return { agent: { id, ctx }, registered }
 }
 
-export function fakeCtx({ fs, cwd, agents }) {
+export function fakeCtx({ fs, cwd, agents, tools }) {
   const listeners = new Map()
   const ctx = {
     logger: { warn() {} },
@@ -57,6 +57,7 @@ export function fakeCtx({ fs, cwd, agents }) {
       if (name === 'fs') return fs
       if (name === 'workingDirectory') return { ensure: async () => cwd }
       if (name === 'agents') return agents
+      if (name === 'tools') return tools
       return undefined
     },
     on(event, handler) {

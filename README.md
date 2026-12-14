@@ -12,6 +12,7 @@ DeepSeek Harness workspaces share one context per workspace, but the *conversati
 - **Resume** — a new conversation in the same workspace automatically receives a bounded summary of the status doc (≤4 KB, marker when truncated) and continues from "Next steps".
 - **Two commands** — say `收工` (also 收工吧 / 先这样 / 下班了) to wrap up (compress progress into "Recent 3 + Next steps", then commit and push if the workspace is a git repo) or `继续` (also 接着做) to resume. Words and their aliases can be changed in `.handoff.json`.
 - **Per-workspace switch** — set `"enabled": false` in `.handoff.json` to make the plugin silent in one workspace without touching any other; it takes effect on the next turn, no restart needed.
+- **Optional check tool** — `handoff_check` (0.4.0+) audits the handover set: files present, required sections, "Recent 3" overflow, missing dates, broken `.md` references, summary truncation, version drift. Read-only — it never writes; each finding carries a fix hint. Hosts without the tools service simply don't get the tool.
 - **Silent by design** — file errors never break session creation; subagents get the files but not the announcement.
 
 ## Install
@@ -66,6 +67,7 @@ Workspace settings live in `.handoff.json` at the workspace root (created automa
 | `继续` / `继续吧` / `接着做` | Status summary is re-read and work continues from "Next steps". |
 | `enabled: false` / `createProgress: false` | No files, no prompt section, no commands in this workspace only; the latter also skips `进度.md`. |
 | File deleted mid-session | Re-created on the next turn. |
+| Agent calls `handoff_check` | Read-only audit of the handover set; returns PASS / WARN / FAIL with a fix hint per finding. Nothing is written. |
 | Subagent | Files are created; no first-reply announcement. |
 
 ## Files
@@ -80,7 +82,7 @@ Workspace settings live in `.handoff.json` at the workspace root (created automa
 ## Development
 
 ```bash
-node --test test/*.test.mjs   # 19 tests
+node --test test/*.test.mjs   # 38 tests
 node scripts/check-handoff.mjs
 ```
 
