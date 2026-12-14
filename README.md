@@ -1,5 +1,7 @@
 # dsh-live-handoff
 
+<img src="assets/promo.png" width="420" alt="dsh-live-handoff: handover documents a workspace writes for its own next conversation" />
+
 Handover documents that a workspace writes for its own next conversation.
 
 DeepSeek Harness workspaces share one context per workspace, but the *conversations* inside a workspace come and go. This plugin makes the workspace state durable: it creates a small handover set on the first session in a new workspace and keeps it current as work happens, so a later conversation can pick up without re-reading a chat log.
