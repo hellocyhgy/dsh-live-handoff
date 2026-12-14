@@ -54,7 +54,7 @@ test('模板渲染：四个模板都含关键小节且变量被替换', () => {
 })
 
 test('dangerousDirectory：盘根与 home 被拦，普通目录放行', async () => {
-  assert.equal(dangerousDirectory('C:\\'), 'root')
+  if (process.platform === 'win32') assert.equal(dangerousDirectory('C:\\'), 'root')
   assert.equal(dangerousDirectory(homedir()), 'home')
   const dir = await tempDir()
   try {
